@@ -1,4 +1,7 @@
+import os
+import pickle
 import sys
+import tempfile
 
 
 try:
@@ -61,120 +64,137 @@ class ModuleFilterTests(unittest.TestCase):
         with mock.patch("os.listdir") as mocked_listdir:
             with mock.patch("os.path.isdir") as mocked_isdir:
                 with mock.patch("os.path.isfile") as mocked_isfile:
-                    with mock.patch("imp.find_module") as mocked_find_module:
-                        with mock.patch("imp.load_module") as mocked_load_module:
-                            mocked_listdir.return_value = ["alpha", "project.py"]
-                            mocked_isdir.side_effect = [True, False]
-                            mocked_isfile.return_value = True
-                            mocked_find_module.return_value = (
-                                None,
-                                "/any/alpha/project.py",
-                                (".py", "U", 1),
-                            )
-                            mocked_load_module.return_value = sys.modules[__name__]
+                    with mock.patch(
+                        "wfuzz.externals.moduleman.loader._load_source"
+                    ) as mocked_load_module:
+                        mocked_listdir.return_value = ["alpha", "project.py"]
+                        mocked_isdir.side_effect = [True, False]
+                        mocked_isfile.return_value = True
+                        mocked_load_module.return_value = sys.modules[__name__]
 
-                            br = BRegistrant(
-                                DirLoader(**{"base_dir": "beta", "base_path": "any"})
-                            )
+                        br = BRegistrant(
+                            DirLoader(**{"base_dir": "beta", "base_path": "any"})
+                        )
 
-                            self.assertEqual(
-                                sorted(br.get_plugins_names()),
-                                sorted(
-                                    ["test_plugin1", "test_plugin2", "test_plugin3"]
-                                ),
-                            )
-                            self.assertEqual(
-                                br.get_plugins_names("default"),
-                                ["test_plugin2", "test_plugin3"],
-                            )
-                            self.assertEqual(
-                                br.get_plugins_names("aggressive"), ["test_plugin1"]
-                            )
-                            self.assertEqual(
-                                sorted(br.get_plugins_names("not aggressive")),
-                                sorted(["test_plugin2", "test_plugin3"]),
-                            )
-                            self.assertEqual(
-                                sorted(br.get_plugins_names("default or aggressive")),
-                                sorted(
-                                    ["test_plugin1", "test_plugin2", "test_plugin3"]
-                                ),
-                            )
-                            self.assertEqual(
-                                sorted(br.get_plugins_names("default and safe")),
-                                sorted(["test_plugin3"]),
-                            )
-                            self.assertEqual(
-                                sorted(br.get_plugins_names("test_pl*")),
-                                sorted(
-                                    ["test_plugin1", "test_plugin2", "test_plugin3"]
-                                ),
-                            )
-                            self.assertEqual(
-                                sorted(br.get_plugins_names("test_plugin1")),
-                                sorted(["test_plugin1"]),
-                            )
+                        self.assertEqual(
+                            sorted(br.get_plugins_names()),
+                            sorted(
+                                ["test_plugin1", "test_plugin2", "test_plugin3"]
+                            ),
+                        )
+                        self.assertEqual(
+                            br.get_plugins_names("default"),
+                            ["test_plugin2", "test_plugin3"],
+                        )
+                        self.assertEqual(
+                            br.get_plugins_names("aggressive"), ["test_plugin1"]
+                        )
+                        self.assertEqual(
+                            sorted(br.get_plugins_names("not aggressive")),
+                            sorted(["test_plugin2", "test_plugin3"]),
+                        )
+                        self.assertEqual(
+                            sorted(br.get_plugins_names("default or aggressive")),
+                            sorted(
+                                ["test_plugin1", "test_plugin2", "test_plugin3"]
+                            ),
+                        )
+                        self.assertEqual(
+                            sorted(br.get_plugins_names("default and safe")),
+                            sorted(["test_plugin3"]),
+                        )
+                        self.assertEqual(
+                            sorted(br.get_plugins_names("test_pl*")),
+                            sorted(
+                                ["test_plugin1", "test_plugin2", "test_plugin3"]
+                            ),
+                        )
+                        self.assertEqual(
+                            sorted(br.get_plugins_names("test_plugin1")),
+                            sorted(["test_plugin1"]),
+                        )
 
     def test_load_file(self):
-        with mock.patch("imp.find_module") as mocked_find_module:
-            with mock.patch("imp.load_module") as mocked_load_module:
-                mocked_find_module.return_value = (
-                    None,
-                    "any/project.py",
-                    (".py", "U", 1),
+        with mock.patch(
+            "wfuzz.externals.moduleman.loader._load_source"
+        ) as mocked_load_module:
+            mocked_load_module.return_value = sys.modules[__name__]
+
+            br = BRegistrant(
+                FileLoader(**{"filename": "project1.py", "base_path": "any"})
+            )
+
+            self.assertEqual(
+                sorted(br.get_plugins_names()),
+                sorted(["test_plugin1", "test_plugin2", "test_plugin3"]),
+            )
+
+            self.assertTrue(br.get_plugin("test_plugin1").name == "test_plugin1")
+            self.assertTrue(br.get_plugin("test_plugin2").name == "test_plugin2")
+
+            with self.assertRaises(Exception) as context:
+                br.get_plugin("test_")
+            self.assertTrue("Multiple plugins found" in str(context.exception))
+
+    def test_load_real_file(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            with open(os.path.join(tmp_dir, "wfuzz_test_real_plugin.py"), "w") as f:
+                f.write(
+                    "from wfuzz.externals.moduleman.plugin import moduleman_plugin\n"
+                    "\n"
+                    "@moduleman_plugin\n"
+                    "class real_plugin:\n"
+                    "    name = 'real_plugin'\n"
+                    "    category = ['default']\n"
+                    "    priority = 50\n"
                 )
-                mocked_load_module.return_value = sys.modules[__name__]
 
-                br = BRegistrant(
-                    FileLoader(**{"filename": "project1.py", "base_path": "any"})
+            br = BRegistrant(
+                FileLoader(
+                    **{"filename": "wfuzz_test_real_plugin.py", "base_path": tmp_dir}
                 )
-
-                self.assertEqual(
-                    sorted(br.get_plugins_names()),
-                    sorted(["test_plugin1", "test_plugin2", "test_plugin3"]),
+            )
+            try:
+                self.assertEqual(br.get_plugins_ids(), ["real_plugin"])
+                # registered in sys.modules like imp.load_module() did
+                plugin = br.get_plugin("real_plugin")
+                self.assertIs(
+                    sys.modules["wfuzz_test_real_plugin"].real_plugin, plugin
                 )
-
-                self.assertTrue(br.get_plugin("test_plugin1").name == "test_plugin1")
-                self.assertTrue(br.get_plugin("test_plugin2").name == "test_plugin2")
-
-                with self.assertRaises(Exception) as context:
-                    br.get_plugin("test_")
-                self.assertTrue("Multiple plugins found" in str(context.exception))
+                self.assertIs(pickle.loads(pickle.dumps(plugin)), plugin)
+            finally:
+                sys.modules.pop("wfuzz_test_real_plugin", None)
 
     def test_simple_filter(self):
-        with mock.patch("imp.find_module") as mocked_find_module:
-            with mock.patch("imp.load_module") as mocked_load_module:
-                mocked_find_module.return_value = (
-                    None,
-                    "/any/project.py",
-                    (".py", "U", 1),
-                )
-                mocked_load_module.return_value = sys.modules[__name__]
+        with mock.patch(
+            "wfuzz.externals.moduleman.loader._load_source"
+        ) as mocked_load_module:
+            mocked_load_module.return_value = sys.modules[__name__]
 
-                br = BRegistrant(
-                    FileLoader(**{"filename": "project1.py", "base_path": "any"})
-                )
+            br = BRegistrant(
+                FileLoader(**{"filename": "project1.py", "base_path": "any"})
+            )
 
-                with self.assertRaises(Exception) as context:
-                    modulefilter.PYPARSING = False
-                    br.get_plugins_names("not aggressive")
-                self.assertTrue(
-                    "Pyparsing missing, complex filters not allowed."
-                    in str(context.exception)
-                )
-
+            with self.assertRaises(Exception) as context:
                 modulefilter.PYPARSING = False
-                self.assertEqual(
-                    sorted(br.get_plugins_names("test*")),
-                    sorted(["test_plugin1", "test_plugin2", "test_plugin3"]),
-                )
-                self.assertEqual(
-                    sorted(br.get_plugins_names("test_plugin1,test_plugin2")),
-                    sorted(["test_plugin1", "test_plugin2"]),
-                )
-                self.assertEqual(
-                    sorted(br.get_plugins_names("test_plugin5")), sorted([])
-                )
+                br.get_plugins_names("not aggressive")
+            self.assertTrue(
+                "Pyparsing missing, complex filters not allowed."
+                in str(context.exception)
+            )
+
+            modulefilter.PYPARSING = False
+            self.assertEqual(
+                sorted(br.get_plugins_names("test*")),
+                sorted(["test_plugin1", "test_plugin2", "test_plugin3"]),
+            )
+            self.assertEqual(
+                sorted(br.get_plugins_names("test_plugin1,test_plugin2")),
+                sorted(["test_plugin1", "test_plugin2"]),
+            )
+            self.assertEqual(
+                sorted(br.get_plugins_names("test_plugin5")), sorted([])
+            )
 
     def test_plugin_decorator(self):
         with self.assertRaises(Exception) as context:

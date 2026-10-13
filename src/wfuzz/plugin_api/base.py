@@ -10,7 +10,6 @@ from wfuzz.helpers.file_func import find_file_in_paths
 
 import sys
 import os
-from distutils import util
 
 # python 2 and 3: iterator
 from builtins import object
@@ -74,7 +73,13 @@ class BasePlugin:
         )
 
     def _bool(self, value):
-        return bool(util.strtobool(value))
+        # same values as the removed distutils.util.strtobool()
+        value = value.lower()
+        if value in ("y", "yes", "t", "true", "on", "1"):
+            return True
+        if value in ("n", "no", "f", "false", "off", "0"):
+            return False
+        raise ValueError("invalid truth value %r" % (value,))
 
 
 class BasePrinter:
