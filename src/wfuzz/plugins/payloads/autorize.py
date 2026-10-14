@@ -72,8 +72,10 @@ class autorize(BasePayload):
                     res1,
                     res2,
                 ) in [re.split(r"\t+", x) for x in f.readlines()]:
-                    raw_req1 = base64.decodestring(req2)
-                    # raw_res1 = base64.decodestring(res2)
+                    raw_req1 = base64.b64decode(req2).decode(
+                        "utf-8", errors="surrogateescape"
+                    )
+                    # raw_res1 = base64.b64decode(res2)
 
                     item = FuzzResult()
                     item.history = FuzzRequest()
