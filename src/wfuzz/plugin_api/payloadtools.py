@@ -15,6 +15,7 @@ except ImportError:
     from urllib2 import Request
     from urllib2 import build_opener
 
+import base64
 import json
 
 # python 2 and 3: iterator
@@ -181,7 +182,7 @@ class BingIter(object):
         # some code taken from http://www.securitybydefault.com/2014/07/search2auditpy-deja-que-bing-haga-el.html?utm_source=feedburner&utm_medium=feed&utm_campaign=Feed%3A+SecurityByDefault+%28Security+By+Default%29
         # api doc http://go.microsoft.com/fwlink/?LinkID=248077
         user_agent = "Mozilla/4.0 (compatible; MSIE 7.0; Windows NT 5.1; Trident/4.0; FDM; .NET CLR 2.0.50727; InfoPath.2; .NET CLR 1.1.4322)"
-        creds = (":%s" % self._key).encode("base64")[:-1]
+        creds = base64.b64encode((":%s" % self._key).encode("utf-8")).decode("ascii")
         auth = "Basic %s" % creds
 
         result = None
@@ -245,11 +246,7 @@ class BingIter(object):
         self.current += 1
         self._index += 1
 
-        # pycurl does not like unicode
-        if isinstance(elem, str):
-            return elem.encode("utf-8")
-        else:
-            return elem
+        return elem
 
 
 class ShodanIter:

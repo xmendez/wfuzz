@@ -127,15 +127,10 @@ def getTerminalSize():
         tuple_xy = _getTerminalSize_windows()
         if tuple_xy is None:
             tuple_xy = _getTerminalSize_tput()
-    # needed for window's python in cygwin's xterm!
-    if (
-        current_os == "Linux"
-        or current_os == "Darwin"
-        or current_os.startswith("CYGWIN")
-    ):
+    else:
+        # any POSIX system (Linux, the BSDs, macOS, Cygwin)
         tuple_xy = _getTerminalSize_linux()
     if tuple_xy is None:
-        print("default")
         tuple_xy = (80, 25)  # default value
 
     return tuple_xy
@@ -225,6 +220,7 @@ def _getTerminalSize_linux():
             cr = (os.environ.get("LINES"), os.environ.get("COLUMNS"))
         except Exception:
             return None
-    if not cr[0]:
+    # LINES and COLUMNS may be unset or only one of them set
+    if not cr[0] or not cr[1]:
         return None
     return int(cr[1]), int(cr[0])

@@ -1,7 +1,22 @@
 import inspect
 import logging
-import imp
+import importlib.util
 import os.path
+import sys
+
+
+def _load_source(name, path):
+    # like imp.load_module(), register the module in sys.modules so that the
+    # plugin classes can be pickled and their module looked up by name
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(name, None)
+        raise
+    return module
 
 
 class IModuleLoader:
@@ -52,14 +67,11 @@ class FileLoader(IModuleLoader):
         """
         self.__logger.debug("__load_py_from_file. START, file=%s" % (filename,))
 
-        dirname, filename = os.path.split(filename)
-        fn = os.path.splitext(filename)[0]
-        exten_file = None
+        fn = os.path.splitext(os.path.basename(filename))[0]
         module = None
 
         try:
-            exten_file, filename, description = imp.find_module(fn, [dirname])
-            module = imp.load_module(fn, exten_file, filename, description)
+            module = _load_source(fn, filename)
         except ImportError as msg:
             self.__logger.critical(
                 "__load_py_from_file. Filename: %s Exception, msg=%s" % (filename, msg)
@@ -73,9 +85,6 @@ class FileLoader(IModuleLoader):
             )
             # raise msg
             pass
-        finally:
-            if exten_file:
-                exten_file.close()
 
         if module is None:
             return
