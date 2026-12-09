@@ -223,6 +223,10 @@ class FuzzResFilter:
         elif (op == "d" or op == "decode") and param1 is not None and param2 is None:
             ret = Facade().encoders.get_plugin(param1)().decode(fuzz_val)
         elif op == "r" or op == "replace":
+            if param1 is None or param2 is None:
+                raise FuzzExceptBadOptions(
+                    "Operator replace needs two parameters: replace('old','new')"
+                )
             return fuzz_val.replace(param1, param2)
         elif op == "upper":
             return fuzz_val.upper()
@@ -240,7 +244,12 @@ class FuzzResFilter:
 
             if search_res is None:
                 return ""
-            return search_res.group(1)
+            try:
+                return search_res.group(1)
+            except IndexError:
+                raise FuzzExceptBadOptions(
+                    "Invalid regex expression used in expression: it needs a capturing group, e.g. gre('(foo)')"
+                )
         elif op == "startswith" or op == "sw":
             return fuzz_val.strip().startswith(param1)
         elif op == "unique" or op == "u":
@@ -312,7 +321,7 @@ class FuzzResFilter:
             raise FuzzExceptBadOptions(
                 "Invalid regex expression used in expression: %s" % str(e)
             )
-        except TypeError as e:
+        except (TypeError, ValueError) as e:
             raise FuzzExceptBadOptions(
                 "Invalid operand types used in expression: %s" % str(e)
             )
