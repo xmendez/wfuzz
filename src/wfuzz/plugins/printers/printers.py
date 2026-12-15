@@ -1,5 +1,6 @@
 import socket
 import csv as csvmod
+import html as html_module
 import json as jjson
 from xml.dom import minidom
 
@@ -113,7 +114,7 @@ class html(BasePrinter):
         BasePrinter.__init__(self, output)
 
     def header(self, summary):
-        url = summary.url
+        url = html_module.escape(str(summary.url), quote=True)
 
         self.f.write(
             '<html><head></head><body bgcolor=#000000 text=#FFFFFF><h1>Fuzzing %s</h1>\r\n<table border="1">\r\n<tr><td>#request</td><td>Code</td><td>#lines</td><td>#words</td><td>Url</td></tr>\r\n'
@@ -133,7 +134,10 @@ class html(BasePrinter):
         if fuzz_result.history.method.lower() == "post":
             inputs = ""
             for n, v in list(fuzz_result.history.params.post.items()):
-                inputs += '<input type="hidden" name="%s" value="%s">' % (n, v)
+                inputs += '<input type="hidden" name="%s" value="%s">' % (
+                    html_module.escape(str(n), quote=True),
+                    html_module.escape(str(v), quote=True),
+                )
 
             self.f.write(
                 '\r\n<tr><td>%05d</td>\r\n<td>%s%d</font></td>\r\n<td>%4dL</td>\r\n<td>%5dW</td>\r\n<td><table><tr><td>%s</td><td><form method="post" action="%s">%s<input type=submit name=b value="send POST"></form></td></tr></table></td>\r\n</tr>\r\n'
@@ -143,22 +147,23 @@ class html(BasePrinter):
                     fuzz_result.code,
                     fuzz_result.lines,
                     fuzz_result.words,
-                    fuzz_result.description,
-                    fuzz_result.url,
+                    html_module.escape(str(fuzz_result.description), quote=True),
+                    html_module.escape(str(fuzz_result.url), quote=True),
                     inputs,
                 )
             )
         else:
+            escaped_url = html_module.escape(str(fuzz_result.url), quote=True)
             self.f.write(
-                "\r\n<tr><td>%05d</td><td>%s%d</font></td><td>%4dL</td><td>%5dW</td><td><a href=%s>%s</a></td></tr>\r\n"
+                '\r\n<tr><td>%05d</td><td>%s%d</font></td><td>%4dL</td><td>%5dW</td><td><a href="%s">%s</a></td></tr>\r\n'
                 % (
                     fuzz_result.nres,
                     htmlc,
                     fuzz_result.code,
                     fuzz_result.lines,
                     fuzz_result.words,
-                    fuzz_result.url,
-                    fuzz_result.url,
+                    escaped_url,
+                    escaped_url,
                 )
             )
 
