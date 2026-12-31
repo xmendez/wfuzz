@@ -132,6 +132,24 @@ class FuzzRequestTest(unittest.TestCase):
         fr.url = "www.wfuzz.org"
         self.assertEqual(fr.host, "www.wfuzz.org")
 
+    def test_hash_in_query_value_keeps_other_params(self):
+        # A '#' in a payload (e.g. SQLi comment payloads) must not turn
+        # the rest of the query string into a fragment and drop it.
+        fr = FuzzRequest()
+        fr.url = (
+            "http://www.wfuzz.org/path?PreviewKey=1 or sleep(5)#"
+            "&Theme=abc&ThemeTypeId=0"
+        )
+        self.assertEqual(
+            fr.params.get,
+            {
+                "PreviewKey": "1%20or%20sleep(5)%23",
+                "Theme": "abc",
+                "ThemeTypeId": "0",
+            },
+        )
+        self.assertIn("Theme=abc", fr.url)
+
     def test_empy_post(self):
         fr = FuzzRequest()
         fr.url = "http://www.wfuzz.org/"
