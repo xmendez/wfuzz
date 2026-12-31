@@ -177,6 +177,12 @@ class Request:
 
     def setUrl(self, urltmp):
         self.__variablesGET = VariablesSet()
+        # A literal '#' is payload data, not a fragment delimiter: the
+        # fragment is never sent to the server, so urlparse would turn
+        # everything after it (including the remaining query string
+        # parameters) into a fragment and silently drop it. Encode it
+        # so the server receives it as part of the value.
+        urltmp = urltmp.replace("#", "%23")
         self.schema, self.__host, self.__path, self.__params, variables, f = urlparse(
             urltmp
         )
@@ -459,7 +465,8 @@ class Request:
             print(rawRequest)
             raise a
 
-        pathTMP = tp[0][1].replace(" ", "%20")
+        # Same '#' handling as setUrl: keep it as data, not a fragment.
+        pathTMP = tp[0][1].replace(" ", "%20").replace("#", "%23")
         pathTMP = ("", "") + urlparse(pathTMP)[2:]
         pathTMP = urlunparse(pathTMP)
 
